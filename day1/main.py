@@ -1,3 +1,4 @@
+from functools import reduce
 
 def getLabelCounts():
     counts = {}
@@ -17,11 +18,11 @@ def sortCounts(counts: dict[int, int]):
 
 if __name__ == "__main__":
     counts = getLabelCounts()
-    ids = sortCounts(counts)[:3]
+    maxids = sortCounts(counts)[:3]
+    minids = sortCounts(counts)[-3:]
 
-    prod = 1
+    def mul(id, curr):
+        return id * curr
 
-    for id in ids:
-        prod *= id
-
-    print(prod)
+    print(reduce(mul, maxids))
+    print(reduce(mul, minids))
