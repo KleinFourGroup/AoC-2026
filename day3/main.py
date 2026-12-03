@@ -1,11 +1,9 @@
 TEST = """
-#...#..
-.......
-..#...#
-.......
-#...#..
-.......
-..#...#
+#.###
+.##.#
+##.##
+.#.#.
+.##.#
 """
 TEST = TEST.strip().splitlines()
 
@@ -19,45 +17,34 @@ def parseInput():
                     rawTrees[-1].append(True)
                 else:
                     rawTrees[-1].append(False)
-    HEIGHT = len(rawTrees)
-    WIDTH = len(rawTrees[0])
-
-    # Only really need one, but I bet I'll need it for part 2 XD
-    rowList: dict[int, list[int]] = {}
-    colList: dict[int, list[int]] = {}
-
-    for row in range(HEIGHT):
-        for col in range(WIDTH):
+    treeList: list[tuple[int, int]] = []
+    for row in range(len(rawTrees)):
+        for col in range(len(rawTrees[row])):
             if rawTrees[row][col]:
-                if not row in rowList:
-                    rowList[row] = [col]
-                else:
-                    rowList[row].append(col)
+                treeList.append((row, col))
 
-    for col in range(WIDTH):
-        for row in range(HEIGHT):
-            if rawTrees[row][col]:
-                if not row in colList:
-                    colList[row] = [col]
-                else:
-                    colList[row].append(col)
+    return rawTrees, treeList
 
-    return rawTrees, rowList, colList
-
-def countSquares(trees: list[list[bool]], rowList: dict[int, list[int]], colList: dict[int, list[int]]):
+def countSquares(trees: list[list[bool]], treeList: list[tuple[int, int]]):
     count = 0
-    for row in rowList:
-        if len(rowList[row]) > 1:
-            for ind in range(len(rowList[row]) - 1):
-                col = rowList[row][ind]
-                for ind2 in range(ind + 1, len(rowList[row])):
-                    width = rowList[row][ind2] - col
-                    if row + width < len(trees) and trees[row + width][col] and trees[row + width][col + width]:
-                        count += 1
+    for ind1 in range(len(treeList) - 1):
+        for ind2 in range(ind1 + 1, len(treeList)):
+            row1, col1 = treeList[ind1]
+            row2, col2 = treeList[ind2]
+            if col2 > col1 and row2 >= row1:
+                dx = col2 - col1
+                dy = row2 - row1
+                row3 = row1 + dx
+                col3 = col1 - dy
+                row4 = row1 + dx + dy
+                col4 = col1 + dx - dy
+                if row4 < len(trees) and col3 >= 0 and trees[row3][col3] and trees[row4][col4]:
+                    count += 1
     return count
 
 
+
 if __name__ == "__main__":
-    trees, rowList, colList = parseInput()
-    count = countSquares(trees, rowList, colList)
+    trees, treeList = parseInput()
+    count = countSquares(trees, treeList)
     print(count)
