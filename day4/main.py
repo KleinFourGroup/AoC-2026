@@ -18,7 +18,8 @@ def getMinimum(barcode: str):
 
 if __name__ == "__main__":
     with open("input.txt") as fin:
-        count = 0
+        buffer = []
         for code in fin:
-            count += getMinimum(code.strip())
-        print(count)
+            buffer.append(code.strip())
+        barcode = "".join(buffer)
+        print(getMinimum(barcode))
