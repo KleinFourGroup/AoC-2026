@@ -61,20 +61,25 @@ def generateNext(nums: set[int], buttons: list[Callable[[int], int]]):
             nextNums.add(button(num))
     return nextNums
 
-def generate(buttons: list[Callable[[int], int]], maxPresses: int):
-    nums: list[set[int]] = [set([0])]
-    for _ in range(maxPresses):
-        nums.append(generateNext(nums[-1], buttons))
-    def union(a: set[int], b: set[int]):
-        return a.union(b)
-
-    return reduce(union, nums)
+def generate(buttons: list[Callable[[int], int]]):
+    nums: set[int] = set([0])
+    count = 0
+    while len(nums) > count:
+        count = len(nums)
+        outcomes: set[int] = set()
+        for num in nums:
+            for button in buttons:
+                candidate = button(num)
+                if len(str(candidate)) <= 4:
+                    outcomes.add(candidate)
+        nums = nums.union(outcomes)
+    return nums
 
 if __name__ == "__main__":
     with open("input.txt") as fin:
         spec = fin.read().strip()
         buttons = getButtons(spec)
-        possibilities = generate(buttons, 3)
+        possibilities = generate(buttons)
         sum = 0
         for num in possibilities:
             sum += num
