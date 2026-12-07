@@ -1,7 +1,7 @@
-from typing import Literal
+from fractions import Fraction
 
 def readInput():
-    defs: dict[str, tuple[Literal["SET"], int, int] | tuple[Literal["ADD"], str, int, int] | tuple[Literal["MID"], str, str]] = {}
+    eqns: list[tuple[list[int], int, list[str]]] = []
     with open("input.txt") as fin:
         for line in fin:
             line = line.strip()
@@ -9,106 +9,147 @@ def readInput():
                 comps = line.split(" is at ")
                 location = comps[0]
                 coord = comps[1].split(",")
-                defs[location] = ("SET", int(coord[0]), int(coord[1]))
+                eqnX = ([1], int(coord[0]), [f"{location}-X"])
+                eqnY = ([1], int(coord[1]), [f"{location}-Y"])
+                eqns.append(eqnX)
+                eqns.append(eqnY)
             elif line.find(" is between ") >= 0:
                 comps = line.split(" is between ")
                 location = comps[0]
                 points = comps[1].split(" and ")
-                defs[location] = ("MID", points[0], points[1])
+                eqnX = ([2, -1, -1], 0, [f"{location}-X", f"{points[0]}-X", f"{points[1]}-X"])
+                eqnY = ([2, -1, -1], 0, [f"{location}-Y", f"{points[0]}-Y", f"{points[1]}-Y"])
+                eqns.append(eqnX)
+                eqns.append(eqnY)
             else:
                 comps = line.split(" is ")
                 location = comps[0]
                 comps = comps[1].split(" from ")
                 coord = comps[0].split(",")
                 base = comps[1]
-                defs[location] = ("ADD", base, int(coord[0]), int(coord[1]))
-    return defs
+                eqnX = ([1, -1], int(coord[0]), [f"{location}-X", f"{base}-X"])
+                eqnY = ([1, -1], int(coord[1]), [f"{location}-Y", f"{base}-Y"])
+                eqns.append(eqnX)
+                eqns.append(eqnY)
+    return eqns
 
-def getDependencies(defs: dict[str, tuple[Literal["SET"], int, int] | tuple[Literal["ADD"], str, int, int] | tuple[Literal["MID"], str, str]], location: str):
-    deps = set([location])
-    frontier = set([location])
-    graph: dict[str, set[str]] = {location: set()}
+def substitute(eqns: list[tuple[list[int], int, list[str]]], variables: list[str], vals: list[int]):
+    newEqns: list[tuple[list[int], int, list[str]]] = []
+    for eqn in eqns:
+        coefs, value, symbs = eqn
+        toRemove: list[int] = []
+        toSub = 0
+        for ind in range(len(symbs)):
+            var = symbs[ind]
+            if var in variables:
+                val = vals[variables.index(var)]
+                coef = coefs[ind]
+                toRemove.append(ind)
+                toSub += coef * val
+        newEqn = ([coefs[i] for i in range(len(coefs)) if not i in toRemove], value - toSub, [symbs[i] for i in range(len(symbs)) if not i in toRemove])
+        if len(newEqn[0]) > 0:
+            newEqns.append(newEqn)
+    return newEqns
 
-    while len(frontier) > 0:
-        nextFrontier: set[str] = set()
-        for loc in frontier:
-            defn = defs[loc]
-            if defn[0] == "ADD" and not defn[1] in deps:
-                nextFrontier.add(defn[1])
-                if not defn[1] in graph:
-                    graph[defn[1]] = set()
-                graph[defn[1]].add(loc)
-            elif defn[0] == "MID":
-                if not defn[1] in deps:
-                    nextFrontier.add(defn[1])
-                    if not defn[1] in graph:
-                        graph[defn[1]] = set()
-                    graph[defn[1]].add(loc)
-                if not defn[2] in deps:
-                    nextFrontier.add(defn[2])
-                    if not defn[2] in graph:
-                        graph[defn[2]] = set()
-                    graph[defn[2]].add(loc)
-        deps = deps.union(nextFrontier)
-        frontier = nextFrontier
-    return deps
+def getValues(eqns: list[tuple[list[int], int, list[str]]]):
+    variables: list[str] = []
+    vals: list[int] = []
+    for eqn in eqns:
+        coefs, value, symbs = eqn
+        if len(coefs) == 1:
+            variables.append(symbs[0])
+            vals.append(value // coefs[0])
+    return (variables, vals)
 
-def getLeaves(defs: dict[str, tuple[Literal["SET"], int, int] | tuple[Literal["ADD"], str, int, int] | tuple[Literal["MID"], str, str]]):
-    leaves: dict[str, tuple[int, int]] = {loc: (defs[loc][1], defs[loc][2]) for loc in defs if defs[loc][0] == "SET"} # type: ignore
-    return leaves
+def simplify(eqns: list[tuple[list[int], int, list[str]]]):
+    variables, values = getValues(eqns)
+    while True:
+        eqns = substitute(eqns, variables, values)
+        newVars, newVals = getValues(eqns)
+        if len(newVars) == 0:
+            return variables, values, eqns
+        else:
+            variables.extend(newVars)
+            values.extend(newVals)
 
-def applyLeaves(defs: dict[str, tuple[Literal["SET"], int, int] | tuple[Literal["ADD"], str, int, int] | tuple[Literal["MID"], str, str]], leaves: dict[str, tuple[int, int]]):
-    count = 0
-    newLeaves: dict[str, tuple[int, int]] = {}
-    for loc in defs:
-        defn = defs[loc]
-        if defn[0] == "ADD" and defn[1] in leaves:
-            defn = ("SET", defn[2] + leaves[defn[1]][0], defn[3] + leaves[defn[1]][1])
-            newLeaves[loc] = (defn[1], defn[2])
-            count += 1
-            defs[loc] = defn
-        elif defn[0] == "MID":
-            if defn[1] in leaves and defn[2] in leaves:
-                defn = ("SET", (leaves[defn[1]][0] + leaves[defn[2]][0]) // 2, (leaves[defn[1]][1] + leaves[defn[2]][1]) // 2)
-                newLeaves[loc] = (defn[1], defn[2])
-                count += 1
-                defs[loc] = defn
-            # elif defn[1] in leaves:
-            #     defn = ("ADD", defn[2], leaves[defn[1]][0], leaves[defn[1]][1])
-            #     count += 1
-            #     defs[loc] = defn
-            # elif defn[2] in leaves:
-            #     defn = ("ADD", defn[1], leaves[defn[2]][0], leaves[defn[2]][1])
-            #     count += 1
-            #     defs[loc] = defn
-    return count, newLeaves
+def toMatrix(eqns: list[tuple[list[int], int, list[str]]]):
+    varSet: set[str] = set()
+    for eqn in eqns:
+        for var in eqn[2]:
+            varSet.add(var)
+    variables = list(varSet)
+    matrix: list[list[Fraction]] = []
+    for eqn in eqns:
+        row = [Fraction(0) for i in range(len(variables) + 1)]
+        coefs, value, symbs = eqn
+        for ind in range(len(symbs)):
+            coef = coefs[ind]
+            symb = symbs[ind]
+            loc = variables.index(symb)
+            row[loc] = Fraction(coef)
+        row[-1] = Fraction(value)
+        matrix.append(row)
+    return matrix, variables
 
-def calculate(defs: dict[str, tuple[Literal["SET"], int, int] | tuple[Literal["ADD"], str, int, int] | tuple[Literal["MID"], str, str]], location: str):
-    definitions = dict(defs)
-    leaves = getLeaves(definitions)
-    count = len(leaves)
-    while count > 0:
-        count, newLeaves = applyLeaves(definitions, leaves)
-        for loc in newLeaves:
-            leaves[loc] = newLeaves[loc]
-    print(f"{leaves[location][0]}{leaves[location][1]}")
+def getNonzeroRow(matrix: list[list[Fraction]], startRow: int, col: int):
+    for row in range(startRow, len(matrix)):
+        if not matrix[row][col].numerator == 0:
+            return row
+    return -1
 
-def fill(defs: dict[str, tuple[Literal["SET"], int, int] | tuple[Literal["ADD"], str, int, int] | tuple[Literal["MID"], str, str]]):
-    definitions = dict(defs)
-    leaves = getLeaves(definitions)
-    count = len(leaves)
-    while count > 0:
-        count, newLeaves = applyLeaves(definitions, leaves)
-        for loc in newLeaves:
-            leaves[loc] = newLeaves[loc]
-    return definitions
+def swapRow(matrix: list[list[Fraction]], row1: int, row2: int):
+    tmp = matrix[row1]
+    matrix[row1] = matrix[row2]
+    matrix[row2] = tmp
+
+def addRow(matrix: list[list[Fraction]], row1: int, row2: int, factor: Fraction, startCol: int = 0):
+    for ind in range(startCol, len(matrix[row2])):
+        if not matrix[row1][ind].numerator == 0:
+            matrix[row2][ind] += matrix[row1][ind] * factor
+
+def mulRow(matrix: list[list[Fraction]], row: int, factor: Fraction, startCol: int = 0):
+    for ind in range(startCol, len(matrix[row])):
+        if not matrix[row][ind].numerator == 0:
+            matrix[row][ind] *= factor
+
+def gaussian(matrix: list[list[Fraction]]):
+    fixRow = 0
+    fixCol = 0
+
+    while fixCol < len(matrix[0]) - 1:
+        firstNonzero = getNonzeroRow(matrix, fixRow, fixCol)
+        if firstNonzero >= 0:
+            swapRow(matrix, fixRow, firstNonzero)
+            diag = matrix[fixRow][fixCol]
+            mulRow(matrix, fixRow, 1 / diag, fixCol)
+            for row in range(len(matrix)):
+                if not row == fixRow:
+                    coef = matrix[row][fixCol]
+                    addRow(matrix, fixRow, row, -coef, fixCol)
+            fixRow += 1
+        fixCol += 1
+
+def getDefiniteValues(matrix: list[list[Fraction]], variables: list[str]):
+    vals: dict[str, Fraction] = {}
+    for row in matrix:
+        cand: int | None = None
+        for ind in range(len(variables)):
+            if not row[ind] == Fraction(0):
+                if cand is None:
+                    cand = ind
+                else:
+                    cand = None
+                    break
+        if not cand is None:
+            vals[variables[cand]] = row[-1]
+    return vals
 
 if __name__ == "__main__":
-    defs = readInput()
-    deps = getDependencies(defs, "SHOVEL")
-    definitions = {loc:defs[loc] for loc in deps}
-    calculate(definitions, "SHOVEL")
-
-    definitions = fill(defs)
-    definitions = {loc:definitions[loc] for loc in definitions if not definitions[loc][0] == "SET"}
-    print(len(definitions))
+    eqns = readInput()
+    variables, values, reducedEqn = simplify(eqns)
+    valDict = {variables[i]:values[i] for i in range(len(variables))}
+    print(f"{valDict["SHOVEL-X"]},{valDict["SHOVEL-Y"]}")
+    matrix, varNames = toMatrix(reducedEqn)
+    gaussian(matrix)
+    vals = getDefiniteValues(matrix, varNames)
+    print(f"{vals["X-X"]},{vals["X-Y"]}")
