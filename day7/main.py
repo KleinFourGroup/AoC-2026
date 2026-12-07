@@ -125,7 +125,8 @@ def gaussian(matrix: list[list[Fraction]]):
             for row in range(len(matrix)):
                 if not row == fixRow:
                     coef = matrix[row][fixCol]
-                    addRow(matrix, fixRow, row, -coef, fixCol)
+                    if not coef.numerator == 0:
+                        addRow(matrix, fixRow, row, -coef, fixCol)
             fixRow += 1
         fixCol += 1
 
